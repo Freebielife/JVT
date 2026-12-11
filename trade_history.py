@@ -26,8 +26,9 @@ def refresh(snapshot, now, *, page_budget=4, save=None):
         if pool not in states:
             rows = [r for r in section["rows"] if r.get("pool") == pool]
             cursor = min((int(r["lt"]) for r in rows), default=0)
-            states[pool] = {"beforeLt": str(cursor), "since": section["since"],
-                            "complete": section["since"] <= cutoff}
+            since = section.get('coveredPools', {}).get(pool, section['since'])
+            states[pool] = {"beforeLt": str(cursor), "since": since,
+                            "complete": since <= cutoff}
     failures = []
     used = 0
     # Round-robin pages keep a busy pool from starving other configured pools.
@@ -79,6 +80,8 @@ def refresh(snapshot, now, *, page_budget=4, save=None):
                 section["rows"] = sorted(merged.values(),
                     key=lambda r: (r["time"], int(r["lt"]), r["tx"]), reverse=True)
                 states[pool] = next_state
+                if 'coveredPools' in section:
+                    section['coveredPools'][pool] = next_state['since']
                 section["since"] = max(cutoff, max(states[p]["since"] for p in trades.POOLS))
                 history.update(asOf=now, targetSince=cutoff,
                                complete=all(states[p]["complete"] for p in trades.POOLS),

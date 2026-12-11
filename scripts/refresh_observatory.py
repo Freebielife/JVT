@@ -16,6 +16,7 @@ import assets
 import service_registry
 import observatory
 import pools
+import supply
 import trades
 import trade_history
 import badges
@@ -49,9 +50,12 @@ def refresh() -> dict:
 
     def stage(key, read, *, interval=0):
         prior = snap.get(key, {})
-        snap.setdefault("refreshStatus", {})[key] = {"attemptedAt": now, "ok": None}
         if prior and now - int(prior.get("asOf", 0)) < interval:
             return
+        last = snap.setdefault("refreshStatus", {}).get(key, {})
+        if key in ("pools", "staking", "vesting") and now - int(last.get("attemptedAt", 0)) < interval and last.get("ok") is not None:
+            return
+        snap["refreshStatus"][key] = {"attemptedAt": now, "ok": None}
         try:
             result = read(prior)
             if not isinstance(result, dict) or int(result.get("asOf", 0)) <= 0:
@@ -62,7 +66,7 @@ def refresh() -> dict:
                 rec.get("checked") for rec in result.get("byWallet", {}).values()):
                 raise ValueError("No verified account identities yet")
             snap[key] = result
-            if key == "badges" and result.get("failed"):
+            if result.get("failed"):
                 errors.add(key)
             else:
                 errors.discard(key)
@@ -84,10 +88,10 @@ def refresh() -> dict:
         errors.discard("serviceRegistry")
     save(snap)
     def collect_burns(previous):
-        since = max(1, int(previous.get("asOf", now - 7 * 86400)) - 3600)
+        since = max(1, int(previous["asOf"]) - 3600) if previous.get("since") == 1 else 1
         rows, covered = assets.burns(previous.get("rows", []), since)
         return {"asOf": now, "since": min(int(previous.get("since", covered)), covered),
-                "rows": rows}
+                "sources": ["TonAPI master transactions"], "rows": rows}
 
     stage("burns", collect_burns, interval=1800)
     stage("zeroBurns", lambda previous: observatory.zero_burns(previous, now),
@@ -102,7 +106,9 @@ def refresh() -> dict:
     save(snap)
     stage("rates", lambda _: {"asOf": now, "rows": trades.rates()},
           interval=6*3600)
-    stage("pools", lambda _: pools.collect(now), interval=24*3600)
+    stage("pools", lambda prior: pools.collect(now, prior), interval=86400)
+    stage("staking", lambda prior: supply.staking(now, prior), interval=86400)
+    stage("vesting", lambda _: supply.vesting(now), interval=86400)
     # Deep account metadata is verified slowly across many refreshes; a large
     # balance alone must never be used to assert a named service.
     stage("identity", lambda _: observatory.identity(snap, now, budget=6, pace=0.2))
@@ -112,8 +118,6 @@ def refresh() -> dict:
     stage("fragmentNumbers", lambda _: badges.refresh_fragment_numbers(snap, now),
           interval=1800)
     snap["errors"] = sorted(errors)
-    if any(snap.get(key) for key in ("holders", "trades", "rates", "pools")):
-        snap["updated"] = int(time.time())
     save(snap)
     print("Refresh finished; incomplete:", snap["errors"], flush=True)
     return snap

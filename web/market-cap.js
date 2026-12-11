@@ -14,13 +14,15 @@
       const rate=rates[start-1];
       return rate&&time-rate[0]<=2*86400?rate[1]:null;
     }
+    const primary=snapshot.methodology?.primary_pool||"EQB7zhVOQKkfoMtnGU4f_uf0f6HmgcHJj6vZ-NTyHhsaPHCo";
     const rows=(snapshot.trades?.rows||[]).filter(r=>
-      r.pool==="EQB7zhVOQKkfoMtnGU4f_uf0f6HmgcHJj6vZ-NTyHhsaPHCo"&&Number.isFinite(r.time)&&r.time<=end&&
-      Number.isFinite(Number(r.tokenAmount))&&Number(r.tokenAmount)>0&&Number.isFinite(Number(r.ton))&&Number(r.ton)>0)
+      r.pool===primary&&Number.isFinite(r.time)&&r.time<=end&&
+      Number.isFinite(Number(r.tokenAmount))&&Number(r.tokenAmount)>0&&Number.isFinite(Number(r.quoteAmount??r.ton))&&Number(r.quoteAmount??r.ton)>0)
       .slice().sort((a,b)=>a.time-b.time||(a.lt||"").localeCompare(b.lt||"",undefined,{numeric:true})||a.tx.localeCompare(b.tx));
     function value(row,time=row.time){
-      const rate=currency==="USD"?usdAt(time):1;
-      return rate===null?null:Number(row.ton)/Number(row.tokenAmount)*supply*rate;
+      const stable=row.quote==="USDT";
+      const rate=stable?(currency==="USD"?1:usdAt(time)):(currency==="USD"?usdAt(time):1);
+      return rate===null?null:Number(row.quoteAmount??row.ton)/Number(row.tokenAmount)*supply*(stable&&currency==="TON"?1/rate:rate);
     }
     const latest=rows.at(-1);
     const result={supply,end,start,latest,latestCap:validSupply&&latest?value(latest,end):null,points:[],change:null,partial:true,tradeCount:0};
@@ -32,7 +34,7 @@
     const startingCap=before?value(before,start):null;
     const missingRate=points.length<within.length;
     if(before&&before.time<start&&startingCap!==null) points.unshift({time:start,cap:startingCap,row:before});
-    if(currency==="USD"&&latest&&latest.time<end&&result.latestCap!==null){
+    if(latest&&latest.time<end&&result.latestCap!==null&&(currency==="USD"||latest.quote==="USDT")){
       points.push({time:end,cap:result.latestCap,row:latest});
     }
     if(!points.length)return result;

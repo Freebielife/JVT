@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from assets import DOMAIN, MASTER, MASTER_RAW, fetch, raw_address, resolved_domain, token_amount
 from domains import DIGITS
 from badges import ZERO
+from scripts.project_runtime import canonical_address
 
 TONCENTER = "https://toncenter.com/api/v3"
 ROLES = {"dedust_vault":"DeDust Vault","stonfi_router_v2":"STON.fi Router V2",
@@ -40,7 +41,7 @@ def to_zero(row):
     amount = int(row["amount"])
     if row["transaction_aborted"] or amount <= 0 or wallet == ZERO:
         return None
-    if raw_address(row["destination"]) != ZERO or raw_address(row["jetton_master"]) != MASTER_RAW:
+    if canonical_address(row["destination"]) != ZERO or canonical_address(row["jetton_master"]) != MASTER_RAW:
         raise ValueError("Unexpected zero-address transfer")
     event = fetch("/events/" + hash_hex(row["trace_id"]))
     if event["in_progress"]:
@@ -58,7 +59,7 @@ def to_zero(row):
 
 
 def zero_burns(previous, now):
-    start = max(1, previous.get("asOf", now - 7 * 86400) - 3600)
+    start = max(1, previous["asOf"] - 3600) if previous.get("since") == 1 else 1
     answers = {r["tx"]: r for r in previous.get("rows", []) if r["time"] < start}
     old = {r["tx"]: r for r in previous.get("rows", [])}
     for offset in range(0, 10000, 100):
@@ -75,7 +76,9 @@ def zero_burns(previous, now):
             if key not in old:
                 time.sleep(1)
         if len(rows) < 100:
-            return {"asOf": now, "rows": sorted(answers.values(), key=lambda r: (-r["time"], r["tx"]))}
+            return {"asOf": now, "since": 1,
+                    "sources": ["TON Center jetton transfers", "TonAPI trace events"],
+                    "rows": sorted(answers.values(), key=lambda r: (-r["time"], r["tx"]))}
     raise RuntimeError("Zero-address pagination limit")
 
 

@@ -31,7 +31,7 @@
     "UQD4uGNdB4a3f52mYOZf0x1nCmdd1DAvrLppL0a1cetTYCQx": "Binance",
     "EQDPfqI17W9lF-3OmAJu92GOn22BoTMdTmW6cY4s0V-ArRRY": "Bybit"
   },
-  "engine_version": "1.3.0",
+  "engine_version": "2.0.0",
   "discovery": {
     "checkedAt": 1795464895,
     "sources": [
@@ -70,13 +70,15 @@
     "holders_expanded": 20
   },
   "methodology": {
-    "valuation": "last observed swap in primary_pool times CURRENT total supply; not circulating market cap",
+    "valuation": "FDV only: last observed configured primary quote × total supply; circulating supply unverified",
     "primary_pool": "EQB7zhVOQKkfoMtnGU4f_uf0f6HmgcHJj6vZ-NTyHhsaPHCo",
-    "sellers": "sum of successful supported native TON swap sales; service roles excluded",
+    "sellers": "verified TON and USDT swaps",
     "holders": "balances excluding known services and identified contracts; unclassified accounts may remain until verified",
     "burns": "accepted burn notifications and zero-address transfers shown as distinct evidence",
-    "usd": "historical TON/USD rate from CoinGecko",
-    "history": "incremental confirmed swaps; missing intervals remain partial"
+    "usd": "USDT approximates USD; TON/USD historical rates",
+    "history": "incremental confirmed swaps; missing intervals remain partial",
+    "primary_quote": "TON",
+    "circulating_supply_status": "unverified"
   },
   "branding": {
     "hero": {

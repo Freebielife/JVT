@@ -31,6 +31,8 @@ class RefreshSourcesTests(unittest.TestCase):
             patch.object(runner.trade_history, 'refresh', return_value=False),
             patch.object(runner.trades, 'rates', return_value=[]),
             patch.object(runner.pools, 'collect', return_value={'asOf': NOW, 'rows': []}),
+            patch.object(runner.supply, 'staking', return_value={'asOf': NOW, 'principal': '0'}),
+            patch.object(runner.supply, 'vesting', return_value={'asOf': NOW, 'reserved': '0'}),
             patch.object(runner.observatory, 'identity', return_value={'asOf': NOW, 'byWallet': {'fixture': {'checked': NOW}}}),
             patch.object(runner.badges, 'refresh', return_value={'sources': {}, 'failed': []}),
             patch.object(runner.domains, 'enrich', return_value={'asOf': NOW, 'byWallet': {}}),

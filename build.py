@@ -1,6 +1,7 @@
 """Bundle a configured, independent observatory into one HTML file."""
 import base64
 import json
+import hashlib
 from pathlib import Path
 from scripts.icon_pack import embedded_script
 from scripts.snapshot_codec import encode, decode
@@ -21,6 +22,14 @@ for marker, filename in (
         content += "\n" + (WEB / "telegram-taste.css").read_text()
     template = template.replace(marker, content)
 template = template.replace("/*ICONS*/", embedded_script())
+graphics = []
+for folder, prefix in (("flags", "flag"), ("old-icons", "old")):
+    for path in sorted((ROOT / "assets" / folder).glob("*.webp")):
+        data = base64.b64encode(path.read_bytes()).decode("ascii")
+        graphics.append(f'--{prefix}-{path.stem}: url("data:image/webp;base64,{data}");')
+template = template.replace("/*V2_GRAPHICS*/", ":root{" + "".join(graphics) + "}")
+flag = base64.b64encode((WEB / "project-flag.webp").read_bytes()).decode("ascii")
+template = template.replace("__PROJECT_FLAG__", "data:image/webp;base64," + flag)
 if (WEB / "project-logo.webp").exists():
     art = "data:image/webp;base64," + base64.b64encode((WEB / "project-logo.webp").read_bytes()).decode("ascii")
 else:
@@ -36,11 +45,13 @@ if (WEB / "project-background.webp").exists():
 template = template.replace("__PROJECT_ART__", art).replace("__PROJECT_BG__", background)
 snapshot = json.loads((ROOT / "data/snapshot.json").read_text())
 limit = read_project(ROOT).get("max_html_bytes", DEFAULT_MAX_HTML_BYTES)
+build_id = hashlib.sha256((template + json.dumps(snapshot, sort_keys=True, ensure_ascii=False)).encode("utf-8")).hexdigest()[:10]
+template = template.replace("__BUILD_ID__", build_id)
 budget = limit - len(template.replace("__SNAPSHOT__", "").encode("utf-8"))
 view, payload = fit_snapshot(snapshot, budget, encode)
 assert decode(payload) == view
 result = template.replace("__SNAPSHOT__", payload)
 if any(x in result for x in ("/*APP*/", "/*STYLE*/", "/*LOADER*/", "/*MARKET_CAP*/",
-                             "__PROJECT_ART__", "__PROJECT_BG__", "__BADGE_")):
+                             "__PROJECT_ART__", "__PROJECT_FLAG__", "__PROJECT_BG__", "__BADGE_")):
     raise ValueError("Unresolved template marker")
 publish_html(ROOT, result, snapshot)
